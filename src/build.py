@@ -8,7 +8,7 @@ out=a[0] if a else 'index.html'
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 F=['reg','core','kit','art']+[m for m in M if only is None or m in only]+['net','ui','help']
 h=open('page.html').read()
-js=''.join('<script>\n// ----- %s.js -----\n%s\n</script>\n'%(f,open(f+'.js').read()) for f in F if os.path.exists(f+'.js'))
+js=''.join('<script>\n%s// ----- %s.js -----\n%s\n</script>\n'%('"use strict";\n' if f in M else '',f,open(f+'.js').read()) for f in F if os.path.exists(f+'.js'))
 css=''.join(open(f+'.css').read() for f in F if os.path.exists(f+'.css'))
 d='fonts/'
 f=lambda p:base64.b64encode(open(d+p,'rb').read()).decode()

@@ -1,5 +1,5 @@
 // ===== NETVÆRK: krypterede beskeder over åbne MQTT-relæer. Ingen konto, ingen database. =====
-const BROKERS=window.__BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS=window.__BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const utf=new TextEncoder(),unutf=new TextDecoder();
 class Mqtt{ // lille MQTT 3.1.1-klient, kun QoS 0
   constructor(url,topic,onmsg,onstate){Object.assign(this,{url,topic,onmsg,onstate,up:false,tries:0,stop:false});this.open();}

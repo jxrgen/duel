@@ -781,6 +781,7 @@ function drawSpoon(g,x,y){g.save();g.translate(x,y);g.rotate(.12);
 
 </script>
 <script>
+"use strict";
 // ----- weapons.js -----
 // ===== NYE VÅBEN: tolv ting, der ikke hører til på en kage =====
 // Regler er deterministiske (rnd(w.st), dsin/dcos). Tegning ligger nederst og rører aldrig st.
@@ -1020,6 +1021,7 @@ HOOK.ev.push(e=>{if(e.k==='paraply')puff(e.x,e.y,20,['#2e6fb7','#8fe0ff','#fff']
 
 </script>
 <script>
+"use strict";
 // ----- events.js -----
 // ===== HÆNDELSER: alt det, der ikke var inviteret =====
 {
@@ -1248,6 +1250,7 @@ PROJ.tapet={step(w,o){const s=w.st;if(o.age===50){const L=s.pl[0].x<=s.pl[1].x?0
 
 </script>
 <script>
+"use strict";
 // ----- worlds_a.js -----
 // ===== VERDENER A: film, pirat, kontor, arkade =====
 {
@@ -1655,6 +1658,7 @@ SFX.arkover=({tone})=>{[523,494,466,440,415,392].forEach((f,i)=>tone(f,f*.97,.18
 
 </script>
 <script>
+"use strict";
 // ----- worlds_b.js -----
 // ===== VERDENER B: kælder, hav, mave, vhs =====
 {
@@ -2008,6 +2012,7 @@ SFX.b_stat=({noise})=>{noise(.3,.3,8000,5000,0,'highpass');noise(.3,.2,1800,900)
 
 </script>
 <script>
+"use strict";
 // ----- worlds_c.js -----
 // ===== VERDENER C: knogle, tegning, spejl, nul - her går selve virkeligheden i stykker =====
 {
@@ -2373,6 +2378,7 @@ SFX.nulskift=({tone})=>{for(let i=0;i<6;i++)tone([220,440,175,660,110,330][i],[2
 
 </script>
 <script>
+"use strict";
 // ----- cat.js -----
 // ===== KATTEN =====
 // Tilstanden vælges pr. tur ud fra mseed+tur, så begge spillere ser den samme kat. CAT.force='navn' tvinger en tilstand frem (test).
@@ -2662,6 +2668,7 @@ Object.assign(SFX,{
 
 </script>
 <script>
+"use strict";
 // ----- horror.js -----
 // ===== GYS: kun visning. Intet her må ændre spiltilstanden =====
 {
@@ -2799,6 +2806,7 @@ HOOK.gysTving=x=>{tving=x;};
 
 </script>
 <script>
+"use strict";
 // ----- audio.js -----
 // ===== LYD: baggrundsstemning pr. verden, gyserlyde og hændelseslyde. Alt syntetiseret, alt egenkomponeret =====
 {
@@ -2923,7 +2931,7 @@ HOOK.lydtest={out,Lag,SFX};
 <script>
 // ----- net.js -----
 // ===== NETVÆRK: krypterede beskeder over åbne MQTT-relæer. Ingen konto, ingen database. =====
-const BROKERS=window.__BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS=window.__BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const utf=new TextEncoder(),unutf=new TextDecoder();
 class Mqtt{ // lille MQTT 3.1.1-klient, kun QoS 0
   constructor(url,topic,onmsg,onstate){Object.assign(this,{url,topic,onmsg,onstate,up:false,tries:0,stop:false});this.open();}
