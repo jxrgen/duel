@@ -1,0 +1,37 @@
+// ===== TEGNEVÆRKTØJ: blækkontur + flad cel-skygge (samme idé som Astro Herd v13) =====
+// Alt er almindelig canvas 2D. Lyset kommer ALTID oppe fra venstre.
+const INKC='#140810';
+function hexrgb(c){if(c[0]!=='#')return null;if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];const n=parseInt(c.slice(1,7),16);return[n>>16,n>>8&255,n&255];}
+const _sc={};
+// shade('#rrggbb',-.3) mørkere og koldere, shade(c,.3) lysere og varmere
+function shade(c,f){const k=c+f;if(_sc[k])return _sc[k];const q=hexrgb(c);if(!q)return c;const t=f<0?[34,6,52]:[255,250,226],a=Math.abs(f);return _sc[k]='#'+q.map((v,i)=>Math.round(v+(t[i]-v)*a).toString(16).padStart(2,'0')).join('');}
+const P2=d=>new Path2D(d);
+function ellP(x,y,a,b,r=0){const p=new Path2D();p.ellipse(x,y,a,b===undefined?a:b,r,0,Math.PI*2);return p;}
+function rrP(x,y,w,h,r=6){const p=new Path2D();p.roundRect(x,y,w,h,r);return p;}
+function polyP(pts,close=true){const p=new Path2D();pts.forEach((q,i)=>i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]));if(close)p.closePath();return p;}
+// blød lukket kurve gennem punkter
+function blobP(pts){const p=new Path2D(),n=pts.length,m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];let s=m(pts[n-1],pts[0]);p.moveTo(s[0],s[1]);for(let i=0;i<n;i++){const e=m(pts[i],pts[(i+1)%n]);p.quadraticCurveTo(pts[i][0],pts[i][1],e[0],e[1]);}p.closePath();return p;}
+// tegneserie-stjerne (eksplosion, taleboble med pigge)
+function starP(x,y,r1,r2,n,rot=0,seed=1){const R=lrand(seed),a=[];for(let i=0;i<n*2;i++){const r=(i%2?r2:r1)*(.86+R()*.28),t=rot+i*Math.PI/n;a.push([x+Math.cos(t)*r,y+Math.sin(t)*r]);}return polyP(a);}
+let _dots={};
+function dotPat(g,c,s=5){const k=c+s;if(!_dots[k]){const q=document.createElement('canvas');q.width=q.height=s*4;const h=q.getContext('2d');h.scale(2,2);h.fillStyle=c;for(const[x,y]of[[s/2,s/2],[s*1.5,s*1.5]]){h.beginPath();h.arc(x,y,s*.3,0,7);h.fill();}_dots[k]=g.createPattern(q,'repeat');_dots[k].setTransform(new DOMMatrix().scale(.5));}return _dots[k];}
+// INK: fyld + skarp skyggeflade nede til højre + rimlys oppe til venstre + blækkontur, tungest på skyggesiden.
+// o: lw (kontur, 3), s (skyggens bredde, 5; 0 = ingen), dark/light (farver), hi (rimlys-bredde, 2; 0 = ingen), mid (true = ekstra mellemtone, giver de TRE bånd fra stilreferencen), dots (true = rasterprikker i overgangen), ink (konturfarve), noInk
+function ink(g,path,col,o={}){const lw=o.lw??3,s=o.s??5,hi=o.hi??2,ic=o.ink||INKC;g.save();g.lineJoin='round';g.lineCap='round';
+  if(!o.noInk){g.strokeStyle=ic;g.lineWidth=lw*1.5;g.translate(lw*.28,lw*.34);g.stroke(path);g.translate(-lw*.28,-lw*.34);}
+  g.fillStyle=col;g.fill(path);
+  if(s||hi){g.save();g.clip(path);const cut=(dx,dy,c)=>{const q=new Path2D();q.rect(-4e3,-4e3,8e3,8e3);q.addPath(path,new DOMMatrix([1,0,0,1,dx,dy]));g.fillStyle=c;g.fill(q,'evenodd');};
+    if(s){const d=o.dark||shade(col,-.34);if(o.dots)cut(-s*1.7,-s*1.7,dotPat(g,d));if(o.mid)cut(-s*1.9,-s*1.5,o.midc||shade(col,-.16));cut(-s*.9,-s*.8,d);}
+    if(hi)cut(hi*.8,hi,o.light||shade(col,.5));g.restore();}
+  if(!o.noInk){g.strokeStyle=ic;g.lineWidth=lw;g.stroke(path);}g.restore();}
+// slagskygge på underlaget: flad mørk ellipse forskudt mod højre. Kald FØR figuren tegnes.
+function castShadow(g,x,y,w,len=w*1.4){g.save();g.fillStyle='rgba(30,14,44,.38)';g.beginPath();g.moveTo(x-w/2,y);g.lineTo(x+w/2,y-2);g.lineTo(x+w/2+len,y+5);g.lineTo(x+len*.7,y+9);g.closePath();g.fill();g.restore();}
+// tone-pletter med tynd kant (jord, væg, himmel)
+function patch(g,path,col,line=shade(col,-.4),w=1.4){g.save();g.fillStyle=col;g.fill(path);g.strokeStyle=line;g.lineWidth=w;g.stroke(path);g.restore();}
+// kun streger, i blæk
+function inkLine(g,path,w=3,c=INKC){g.save();g.lineJoin=g.lineCap='round';g.strokeStyle=c;g.lineWidth=w;g.stroke(path);g.restore();}
+// SPRITE: tegn noget dyrt én gang. draw(g) får origo i midten. Brug: spr(g,'nøgle',x,y,bredde,højde,draw,skala)
+const _spr=new Map();
+function spr(g,key,x,y,w,h,draw,sc=1){let c=_spr.get(key);if(!c){const q=2;c=document.createElement('canvas');c.width=Math.ceil(w*q);c.height=Math.ceil(h*q);const d=c.getContext('2d');d.scale(q,q);d.translate(w/2,h/2);draw(d);if(_spr.size>160)_spr.clear();_spr.set(key,c);}g.drawImage(c,x-w/2*sc,y-h/2*sc,w*sc,h*sc);}
+// kogende streg: deterministisk rysten, der skifter ca. 8 gange i sekundet
+const boil=(T,i,a=2)=>{const k=Math.floor(T*8)*7.13+i*12.9898;return(Math.abs(Math.sin(k)*43758.5453)%1-.5)*2*a;};
