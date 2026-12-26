@@ -1,6 +1,6 @@
 # python3 build.py [ud.html] [--only weapons,cat]   (--only: medtag kun disse af modulerne)
 import base64,sys,os
-M=['weapons','events','worlds_a','worlds_b','worlds_c','cat','horror','audio']
+M=['weapons','lab','events','worlds_a','worlds_b','worlds_c','cat','horror','audio']
 a=sys.argv[1:];only=None
 if '--only' in a:
     i=a.index('--only');only=[x for x in a[i+1].split(',') if x];del a[i:i+2]

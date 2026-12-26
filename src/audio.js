@@ -1,8 +1,11 @@
-// ===== LYD: baggrundsstemning pr. verden, gyserlyde og hændelseslyde. Alt syntetiseret, alt egenkomponeret =====
+// ===== LYD (v3): få lyde, dybe lyde, og meget stilhed. Alt syntetiseret, alt egenkomponeret =====
 {
 const R=Math.random,bus=new WeakMap();
 // fælles udgang: kompressor + lav master
-function out(c){let b=bus.get(c);if(!b){const k=c.createDynamicsCompressor(),m=c.createGain(),am=c.createGain();k.threshold.value=-20;k.knee.value=14;k.ratio.value=6;k.attack.value=.004;k.release.value=.22;m.gain.value=.62;am.gain.value=1;am.connect(k);m.connect(k);k.connect(c.destination);b={fx:m,amb:am,k};bus.set(c,b);}return b;}
+function out(c){let b=bus.get(c);if(!b){const k=c.createDynamicsCompressor(),m=c.createGain(),am=c.createGain();k.threshold.value=-20;k.knee.value=14;k.ratio.value=6;k.attack.value=.004;k.release.value=.22;m.gain.value=.5;am.gain.value=1;
+  // rummet: en stor tom stue. Ekkoet er selvlavet støj, der dør ud
+  const cv=c.createConvolver(),wet=c.createGain(),n=Math.floor(c.sampleRate*2.6),ir=c.createBuffer(2,n,c.sampleRate);for(let h=0;h<2;h++){const d=ir.getChannelData(h);let y=0;for(let i=0;i<n;i++){const f=i/n;y+=(R()*2-1-y)*(.5-.42*f);d[i]=y*Math.pow(1-f,3.2)*(i<c.sampleRate*.018?0:1);}}cv.buffer=ir;wet.gain.value=.5;cv.connect(wet).connect(k);m.connect(cv);am.connect(cv);
+  am.connect(k);m.connect(k);k.connect(c.destination);b={fx:m,amb:am,k};bus.set(c,b);}return b;}
 let nbuf=new WeakMap();
 function nb(c){let b=nbuf.get(c);if(!b){b=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;nbuf.set(c,b);}return b;}
 const lim=f=>Math.max(12,Math.min(16000,f));
@@ -19,100 +22,108 @@ const mid=n=>440*Math.pow(2,(n-69)/12);
 
 // ---------- instrumenter ----------
 const INS={
-  daase(L,t,n,v){const f=mid(n)*L.skew(n);L.ton({f,t,d:1.5,v:v*.8});L.ton({f:f*4.02,t,d:.35,v:v*.22});L.ton({f:f*6.1,t,d:.12,v:v*.12});},
-  klaver(L,t,n,v,d=1.1){for(const e of[-9,8])L.ton({f:mid(n)*L.skew(n),t,d,v:v*.5,type:'triangle',det:e,lp:2600,lp2:500,a:.003});L.sus({f:2400,t,d:.025,v:v*.35});},
-  harm(L,t,n,v,d){for(const e of[-11,0,12])L.ton({f:mid(n)*L.skew(n),t,d,v:v*.3,type:'sawtooth',det:e,lp:1500,a:.09,hold:.7,vib:5,vr:5.4});},
-  firk(L,t,n,v,d=.13){L.ton({f:mid(n)*L.skew(n),t,d,v,type:'square',lp:3600,a:.002,hold:.6});},
-  klokke(L,t,n,v){const f=mid(n)*L.skew(n);[[1,1,3.6],[2.01,.5,2.6],[2.76,.4,1.8],[5.4,.2,.8],[.5,.5,4]].forEach(q=>L.ton({f:f*q[0],t,d:q[2],v:v*q[1]*.55,a:.003}));},
-  glas(L,t,n,v,d=3.4){const f=mid(n)*L.skew(n);L.ton({f,t,d,v:v*.8,a:d*.4,vib:7,vr:4.2,pan:R()*1.4-.7});L.ton({f:f*2.003,t,d,v:v*.2,a:d*.5,vib:9,vr:5,pan:R()*1.4-.7});}
+  daase(L,t,n,v){const f=mid(n)*L.skew(n);L.ton({f,t,d:2.1,v:v*.8});L.ton({f:f*4.02,t,d:.3,v:v*.16});L.sus({f:2600,t,d:.012,v:v*.25,q:4});},
+  klaver(L,t,n,v,d=2){for(const e of[-9,8])L.ton({f:mid(n)*L.skew(n),t,d,v:v*.5,type:'triangle',det:e,lp:1300,lp2:260,a:.006});},
+  bue(L,t,n,v,d){for(const e of[-9,7])L.ton({f:mid(n)*L.skew(n),t,d,v:v*.5,type:'sawtooth',det:e,lp:620,a:d*.4,hold:.4,vib:7,vr:3.7});},
+  klokke(L,t,n,v){const f=mid(n)*L.skew(n);[[1,1,4.6],[2.01,.4,3],[2.76,.3,2],[.5,.7,5]].forEach(q=>L.ton({f:f*q[0],t,d:q[2],v:v*q[1]*.5,a:.004}));},
+  glas(L,t,n,v,d=5){const f=mid(n)*L.skew(n);L.ton({f,t,d,v,a:d*.45,vib:6,vr:3.1,pan:R()*1.2-.6});},
+  bank(L,t,v,f=62){L.ton({f,f2:f*.55,t,d:.5,v,a:.012});}
 };
 // ---------- stemninger. Hver returnerer pump(til): planlægger alt frem til tiden "til" ----------
-// L.t0 = start, L.mad 0-1, L.dron(...) = vedvarende lyd, der stoppes sammen med laget
-const seq=(L,step,fn)=>{let t=L.t0+.12,i=0;return til=>{while(t<til){if(t>L.now()-.05)fn(t+R()*.03*L.mad*(1+L.mad),i);t+=typeof step==='function'?step(i):step*(1+L.mad*.18*Math.sin(i*.41));i++;}};};
+const seq=(L,step,fn)=>{let t=L.t0+1.4,i=0;return til=>{while(t<til){if(t>L.now()-.05)fn(t+R()*.03*L.mad*(1+L.mad),i);t+=typeof step==='function'?step(i):step;i++;}};};
 const _=null;
-AMB.kage=L=>{const A=[76,_,79,_,81,79,76,_,74,_,72,74,76,_,_,_,69,_,72,_,76,74,72,_,71,_,67,71,72,_,_,_],B=[_,76,77,_,81,_,79,76,74,_,77,76,71,_,_,68,69,_,76,_,75,76,75,_,71,74,72,_,69,_,_,_],bas=[45,_,52,_,48,_,52,_,43,_,50,_,41,_,40,_];
-  return seq(L,.27,(t,i)=>{const p=Math.floor(i/64)%3,q=i%64;if(p===2&&q>40&&L.mad<.5)return;const n=(q<32?A:B)[q%32];if(n&&R()>.04+L.mad*.14)INS.daase(L,t,n+(R()<L.mad*.14?(R()<.5?1:-1):0),.075);if(q%2===0&&bas[(q/2)%16])INS.daase(L,t,bas[(q/2)%16]+12,.05);if(R()<.02+L.mad*.03)L.sus({f:3400,t,d:.02,v:.05,q:4});});};
-AMB.film=L=>{L.dron({n:1,f:4200,q:.4,ft:'highpass',v:.006});const M=[72,75,79,_,80,79,75,72,71,74,79,_,77,74,71,67,72,75,79,84,82,80,79,_,77,80,75,79,74,_,72,_],ch=[[48,60,63],[44,60,63],[43,59,65],[43,55,62],[48,60,63],[41,60,65],[43,59,62],[48,55,63]];
-  return seq(L,.2,(t,i)=>{const q=i%64,n=M[q%32];if(n&&!(q>31&&q%4===3))INS.klaver(L,t,n+(R()<L.mad*.16?1:0),.06,.5);const c=ch[Math.floor(q/4)%8];if(q%4===0)INS.klaver(L,t,c[0],.065,.5);if(q%4===2){INS.klaver(L,t,c[1],.035,.22);INS.klaver(L,t,c[2],.035,.22);}if(R()<.12)L.sus({f:1800+R()*4000,t,d:.012,v:.05,q:2});});};
-AMB.pirat=L=>{L.dron({n:1,f:420,q:.5,ft:'lowpass',v:.035,lfo:.11,ld:.02});const M=[[62,3],[65,1],[69,2],[67,1],[65,1],[64,3],[60,1],[64,4],[62,2],[65,2],[70,3],[69,1],[67,2],[64,2],[62,4]],U=.29;let k=0;
-  return seq(L,()=>{const d=M[(k++)%M.length][1]*U*(1+L.mad*.12);return d;},(t,i)=>{const[n,l]=M[i%M.length];INS.harm(L,t,n+(R()<L.mad*.12?-1:0),.05,l*U*.96);if(i%2===0){INS.harm(L,t,i%8<4?50:48,.035,U*.8);}if(R()<.13)L.ton({f:170+R()*90,f2:120+R()*180,t,d:.5+R()*.5,v:.05,type:'sawtooth',lp:900,ft:'bandpass',q:9,a:.1,vib:90,vr:13});});};
-AMB.kontor=L=>{for(const[f,v]of[[100,.02],[200,.012],[400,.006],[1200,.0022]])L.dron({f:f*(1+L.mad*.01),type:'sawtooth',lp:f*3,v,lfo:.31,ld:v*.25});
-  return seq(L,1.9,(t,i)=>{const m=i%9;if(m===2||m===3)for(let k=0;k<11;k++)L.sus({f:1400+(k%3)*500,t:t+k*.15,d:.1,v:.045,q:3});if(m===3)L.sus({f:700,f2:300,t:t+1.65,d:.35,v:.05,q:1});if(m===6)for(const o of[0,.4])L.ton({f:mid(76)*L.skew(1),t:t+o,d:.32,v:.022,type:'triangle',hold:.7,vib:60,vr:19});if(R()<.4)for(let k=0;k<4+R()*6;k++)L.sus({f:2600+R()*900,t:t+k*.11+R()*.05,d:.018,v:.045,q:3});if(R()<L.mad*.5)L.ton({f:300,f2:180,t:t+.6,d:1.1,v:.02,type:'sawtooth',lp:700,ft:'bandpass',q:5,a:.3,vib:40,vr:3});});};
-AMB.arkade=L=>{const M=[57,69,60,72,64,76,60,72,55,67,59,71,62,74,59,71,53,65,57,69,60,72,57,69,52,64,56,68,59,71,64,76],S=[_,_,81,_,79,_,76,_,_,_,74,76,_,79,_,_,_,_,77,_,76,_,72,_,71,_,68,_,71,_,_,_];
-  return seq(L,.125,(t,i)=>{const q=i%32;INS.firk(L,t,M[q]+(R()<L.mad*.1?6:0),.017);if(S[q]&&Math.floor(i/64)%2)INS.firk(L,t,S[q],.022,.2);if(q%4===0)L.ton({f:mid(M[q&~7]-12),t,d:.2,v:.055,type:'triangle'});if(q%8===4)L.sus({f:5000,t,d:.06,v:.03,ft:'highpass'});});};
-AMB.kaelder=L=>{L.dron({f:55,type:'sawtooth',lp:260,v:.05,lfo:.07,ld:.018});L.dron({f:82.8+L.mad*3,type:'sawtooth',lp:300,v:.032,lfo:.11,ld:.012});L.dron({n:1,f:240,q:1.4,v:.03,lfo:.05,ld:.018});
-  return seq(L,()=>.7+R()*1.5,(t,i)=>{const f=900+R()*1100,p=R()*1.6-.8;for(let k=0;k<3;k++)L.ton({f:f*(1+k*.01),f2:f*1.5,t:t+k*.17,d:.09,v:.05/(1+k*1.6),pan:p*(1-k*.6)});if(R()<.1+L.mad*.12)L.hvisk(t+.4,.03);if(R()<.08)L.ton({f:98,f2:92,t,d:2.6,v:.05,type:'triangle',a:1});if(i%11===10)for(const q of[0,.18])L.ton({f:95,f2:45,t:t+q,d:.3,v:.12});});};
-AMB.hav=L=>{L.dron({n:1,f:300,q:.6,ft:'lowpass',v:.07,lfo:.09,ld:.035});L.dron({f:73,type:'triangle',lp:400,v:.05,lfo:.06,ld:.02});
-  return seq(L,()=>.35+R()*.9,(t,i)=>{for(let k=0,n=1+R()*4;k<n;k++){const f=180+R()*420;L.ton({f,f2:f*2.4,t:t+k*.08,d:.09+R()*.07,v:.045,a:.02,pan:R()-.5});}if(i%13===7){const f=170*(1+R()*.3);L.ton({f,f2:f*1.7,t,d:1.7,v:.055,a:.6,vib:30,vr:3,type:'triangle'});L.ton({f:f*1.7,f2:f*.8,t:t+1.6,d:2,v:.045,a:.2,vib:30+L.mad*60,vr:3.4,type:'triangle'});}});};
-AMB.mave=L=>{L.dron({n:1,f:180,q:.8,ft:'lowpass',v:.06,lfo:.13,ld:.03});
-  return seq(L,()=>1.05-L.mad*.4,(t,i)=>{for(const[d,v,f]of[[0,.2,78],[.24,.14,66]]){L.ton({f,f2:36,t:t+d,d:.22,v});L.ton({f:f*3,f2:80,t:t+d,d:.09,v:v*.35,type:'triangle'});}if(R()<.3){const f=130+R()*120;L.ton({f,f2:f*(.5+R()),t:t+.5,d:.5+R()*.5,v:.055,type:'sawtooth',lp:480,ft:'bandpass',q:4,vib:220,vr:9+R()*8,a:.1});}if(R()<.14)L.sus({f:300,f2:1100,t:t+.4,d:.35,v:.05,q:4});});};
-AMB.vhs=L=>{const b=L.dron({f:100,type:'sawtooth',lp:420,v:.028});L.dron({f:50,type:'triangle',v:.05});L.dron({n:1,f:5200,q:.5,ft:'highpass',v:.008,lfo:.6,ld:.004});const ch=[[57,60,64,67],[53,57,60,64],[50,53,57,60],[52,56,59,62]];
-  return seq(L,2.6,(t,i)=>{for(const n of ch[i%4])for(const e of[-8,7])L.ton({f:mid(n)*L.skew(n),t,d:3,v:.016,type:'triangle',a:.5,det:e,vib:14+L.mad*46,vr:.7});if(R()<.2+L.mad*.2)L.sus({f:900,f2:4200,t:t+R(),d:.16,v:.035,q:.8});});};
-AMB.knogle=L=>{L.dron({n:1,f:520,q:2.4,v:.018,lfo:.08,ld:.012});const M=[57,_,64,60,_,63,_,_,56,_,63,59,_,57,_,_];return seq(L,.86,(t,i)=>{const n=M[i%16];if(n)INS.klokke(L,t,n+(R()<L.mad*.12?1:0),.055);if(i%4===3||R()<L.mad*.2)for(let k=0;k<3+R()*4;k++){const f=700+R()*900;L.ton({f,f2:f*.8,t:t+k*.075,d:.05,v:.045,type:'triangle',lp:f,ft:'bandpass',q:6,pan:R()-.5});}});};
-AMB.tegning=L=>{L.dron({n:1,f:2600,q:.7,v:.0025});return seq(L,()=>.5+R()*1.1,(t,i)=>{let x=t;const f=1500+R()*1300;for(let k=0,n=2+R()*6;k<n;k++){const d=.07+R()*.13;L.sus({f:f*(k%2?1.25:1),f2:f*(k%2?.9:1.35),t:x,d,v:.05,a:d*.4,q:1.6});x+=d*1.05;}if(i%5===2)INS.daase(L,t,[72,74,76,79,81][Math.floor(R()*5)],.035);if(R()<.07+L.mad*.1){L.ton({f:2300,f2:3100,t,d:.35,v:.012,type:'sawtooth',lp:3500,a:.05,vib:80,vr:37});}});};
-AMB.spejl=L=>{const M=[69,76,74,81,77,72,79,71];return seq(L,1.7,(t,i)=>{const n=M[i%8],m=M[7-i%8];INS.glas(L,t,n,.036);INS.glas(L,t+.55,m-12,.03);if(L.mad>.3)L.ton({f:mid(n)*1.0+7*L.mad,t,d:3,v:.012,a:1.4});if(R()<.18)INS.klokke(L,t+.8,n+12,.012);});};
-AMB.nul=L=>{L.dron({f:41,type:'triangle',v:.022,lfo:.05,ld:.012});L.dron({f:3520,v:.0011,lfo:.07,ld:.0009});return seq(L,()=>5+R()*5,(t,i)=>{if(i%3===1)L.hvisk(t,.022);else if(i%3===2)INS.daase(L,t,76+(R()<.5?0:1),.02);else L.ton({f:60,f2:38,t,d:1.8,v:.06,a:.02});});};
+// kagens spilledåse. L.slid 0..1 vokser med spillede kampe: den går langsommere, glemmer toner, går i stå og husker forkert
+AMB.kage=L=>{L.dron({f:43.6,type:'triangle',lp:160,v:.05,lfo:.05,ld:.02});L.dron({n:1,f:210,q:.8,v:.02,lfo:.07,ld:.012});const A=[76,_,79,_,81,_,79,76,74,_,72,_,76,_,_,_,69,_,72,_,76,_,74,72,71,_,67,_,72,_,_,_],s=L.slid;let fald=0;
+  return seq(L,i=>{const q=i%64;fald=Math.max(0,fald-1);return(.42+s*.12)*(1+(q>24&&q<32?s*(q-24)*.09:0))+(q===63?5+R()*6:q===31?1.6+s*3:0);},(t,i)=>{const q=i%64;if(q>=32&&(Math.floor(i/64)%2||s>.6&&q>44))return;let n=A[q%32];if(!n)return;if(R()<.03+s*.24)return;if(s>.25&&(q===12||q===28))n-=1;if(s>.55&&q%8===4)n+=R()<.4?6:0;if(s>.8&&q<6)n-=12;INS.daase(L,t,n,.06);if(q%16===0)INS.klaver(L,t,q%32?41:45,.05,4);});};
+AMB.film=L=>{L.dron({n:1,f:2400,q:.4,v:.008});const M=[60,63,67,_,68,67,63,_,59,62,67,_,65,62,_,_];return seq(L,()=>.52+R()*.05,(t,i)=>{const q=i%32,n=M[q%16];if(q<16&&n)INS.klaver(L,t,n,.06,1.6);if(q%16===0)INS.klaver(L,t,q?36:43,.07,4);});};
+AMB.pirat=L=>{L.dron({n:1,f:230,q:.5,ft:'lowpass',v:.06,lfo:.09,ld:.035});const M=[50,53,57,55,52,48,50];return seq(L,()=>3.4+R()*1.6,(t,i)=>{INS.bue(L,t,M[i%7],.05,3.2);if(R()<.4)L.ton({f:84+R()*30,f2:70,t:t+1,d:1.3,v:.06,type:'sawtooth',lp:420,ft:'bandpass',q:9,a:.5,vib:70,vr:9});});};
+AMB.kontor=L=>{for(const[f,v]of[[100,.018],[200,.008],[50,.03]])L.dron({f:f*(1+L.mad*.01),type:'sawtooth',lp:f*2.4,v,lfo:.13,ld:v*.3});return seq(L,()=>6+R()*7,(t,i)=>{if(i%3===1)for(const o of[0,1.6])L.ton({f:392*L.skew(1),t:t+o,d:.9,v:.016,type:'triangle',hold:.7,vib:40,vr:14});else if(i%3===2)for(let k=0;k<5;k++)L.sus({f:900+R()*500,t:t+k*.24+R()*.1,d:.03,v:.05,q:3});else INS.bank(L,t,.09,54);});};
+AMB.arkade=L=>{L.dron({f:55,type:'square',lp:180,v:.03,lfo:.08,ld:.012});const M=[45,_,52,_,48,_,51,_,45,_,44,_];return seq(L,.34,(t,i)=>{const q=i%48;if(q<12&&M[q])L.ton({f:mid(M[q]+12)*L.skew(3),t,d:.3,v:.03,type:'square',lp:900,a:.01});if(q===30)L.ton({f:mid(69),f2:mid(45),t,d:2.4,v:.014,type:'square',lp:1300});});};
+AMB.kaelder=L=>{L.dron({f:41,type:'sawtooth',lp:140,v:.09,lfo:.05,ld:.03});L.dron({n:1,f:190,q:1.2,v:.03,lfo:.04,ld:.02});return seq(L,()=>3+R()*5,(t,i)=>{const p=R()*1.4-.7;if(i%4===3){for(const q of[0,.7])INS.bank(L,t+q,.12,70);}else{L.ton({f:640+R()*300,f2:520,t,d:.16,v:.035,pan:p});if(R()<.25)L.ton({f:92,f2:86,t:t+1,d:3.4,v:.05,type:'triangle',a:1.4});}if(R()<.08+L.mad*.1)L.hvisk(t+2,.025);});};
+AMB.hav=L=>{L.dron({n:1,f:170,q:.6,ft:'lowpass',v:.11,lfo:.07,ld:.05});L.dron({f:49,type:'triangle',lp:200,v:.06,lfo:.05,ld:.03});return seq(L,()=>7+R()*8,(t,i)=>{const f=96*(1+R()*.25);L.ton({f,f2:f*1.5,t,d:3.4,v:.05,a:1.4,vib:22,vr:2,type:'triangle'});if(i%2)L.ton({f:f*1.5,f2:f*.7,t:t+3,d:3.6,v:.04,a:.6,vib:24,vr:2.2,type:'triangle'});});};
+AMB.mave=L=>{L.dron({n:1,f:120,q:.8,ft:'lowpass',v:.08,lfo:.1,ld:.035});return seq(L,()=>1.7-L.mad*.4,(t,i)=>{L.ton({f:58,f2:33,t,d:.34,v:.17,a:.02});L.ton({f:50,f2:31,t:t+.34,d:.3,v:.1,a:.02});if(i%7===4)L.ton({f:88+R()*30,f2:58,t:t+.7,d:1.9,v:.05,type:'sawtooth',lp:240,ft:'bandpass',q:3,vib:60,vr:4,a:.7});});};
+AMB.vhs=L=>{L.dron({f:50,type:'sawtooth',lp:150,v:.05});L.dron({n:1,f:4200,q:.5,ft:'highpass',v:.005,lfo:.3,ld:.003});const ch=[[45,52,60],[41,48,57],[38,45,53],[40,47,56]];return seq(L,6.4,(t,i)=>{for(const n of ch[i%4])L.ton({f:mid(n)*L.skew(n),t,d:6,v:.022,type:'triangle',a:2,det:-6,vib:16+L.mad*40,vr:.5,lp:700});});};
+AMB.knogle=L=>{L.dron({n:1,f:330,q:2.2,v:.02,lfo:.05,ld:.014});const M=[57,52,56,45];return seq(L,()=>5+R()*3,(t,i)=>{INS.klokke(L,t,M[i%4],.07);if(R()<.4)for(let k=0;k<3;k++)L.sus({f:620+R()*300,t:t+2.4+k*.32,d:.05,v:.05,q:7});});};
+AMB.tegning=L=>{L.dron({n:1,f:900,q:.7,v:.003});return seq(L,()=>2.4+R()*3.6,(t,i)=>{let x=t;const f=800+R()*600;for(let k=0,n=2+R()*4;k<n;k++){const d=.16+R()*.24;L.sus({f:f*(k%2?1.2:1),f2:f*(k%2?.9:1.3),t:x,d,v:.045,a:d*.4,q:1.6});x+=d*1.1;}});};
+AMB.spejl=L=>{const M=[57,64,62,69,65,60];return seq(L,4.6,(t,i)=>{INS.glas(L,t,M[i%6]+12,.022,6);INS.glas(L,t+2.3,M[5-i%6],.03,6);});};
+AMB.nul=L=>{L.dron({f:36,type:'triangle',v:.05,lfo:.04,ld:.03});return seq(L,()=>11+R()*10,(t,i)=>{if(i%3===1)L.hvisk(t,.018);else if(i%3===2)INS.daase(L,t,76,.014);else INS.bank(L,t,.07,48);});};
 
 function hvisk(c,to,t,v,n=0){let x=t;const p=R()*1.6-.8;for(let k=0,m=n||4+R()*6;k<m;k++){const d=.06+R()*.14,f=[700,1150,1800,2600,3400][Math.floor(R()*5)];sus(c,{f,f2:f*(.8+R()*.5),t:x,d,v:v*(.5+R()*.6),a:d*.35,q:5,to,pan:p});if(R()<.4)sus(c,{f:5600,t:x,d:d*.6,v:v*.35,a:d*.2,q:1.5,to,pan:p});x+=d*(1+R()*.5);}return x-t;}
 // styrke pr. verden, så ingen af dem trænger sig på
-const LV={kage:.42,film:.62,pirat:.8,kontor:.8,arkade:.62,kaelder:.42,hav:.42,mave:.55,vhs:.4,knogle:.8,tegning:1.9,spejl:1,nul:.6};
+const LV={kage:.42,film:.5,pirat:.6,kontor:.6,arkade:.5,kaelder:.42,hav:.42,mave:.5,vhs:.45,knogle:.55,tegning:.9,spejl:.8,nul:.6};
 class Lag{
-  constructor(c,id,mad,lvl=1){this.c=c;this.id=id;this.mad=mad;this.t0=c.currentTime;this.g=c.createGain();this.g.gain.setValueAtTime(.0001,this.t0);this.g.gain.linearRampToValueAtTime(lvl*(LV[id]||.6),this.t0+2.2);this.g.connect(out(c).amb);this.d=[];this.drift=R()*9;this.pump=(AMB[id]||AMB.kage)(this);}
+  constructor(c,id,mad,lvl=1,slid=0){this.c=c;this.id=id;this.mad=mad;this.slid=slid;this.t0=c.currentTime;this.g=c.createGain();this.g.gain.setValueAtTime(.0001,this.t0);this.g.gain.linearRampToValueAtTime(lvl*(LV[id]||.6),this.t0+4);this.g.connect(out(c).amb);this.d=[];this.drift=R()*9;this.pump=(AMB[id]||AMB.kage)(this);}
   now(){return this.c.currentTime;}
-  skew(n){const m=this.mad;return Math.pow(2,((R()-.5)*m*m*95+Math.sin(this.now()*.21+this.drift)*m*38+(n%5-2)*m*13)/1200);} // falskere og falskere
+  skew(n){const m=Math.min(1,this.mad*.7+this.slid*.5);return Math.pow(2,((R()-.5)*m*m*95+Math.sin(this.now()*.21+this.drift)*m*38+(n%5-2)*m*13)/1200);} // falskere og falskere
   ton(o){o.to=this.g;ton(this.c,o);}sus(o){o.to=this.g;sus(this.c,o);}hvisk(t,v){hvisk(this.c,this.g,t,v);}
   dron(o){const c=this.c,g=c.createGain(),f=c.createBiquadFilter();g.gain.value=o.v;f.type=o.ft||(o.n?'bandpass':'lowpass');f.Q.value=o.q||.7;f.frequency.value=o.n?o.f:(o.lp||8000);let s;if(o.n){s=c.createBufferSource();s.buffer=nb(c);s.loop=true;}else{s=c.createOscillator();s.type=o.type||'sine';s.frequency.value=o.f;}s.connect(f).connect(g).connect(this.g);s.start();this.d.push([s,f,g]);if(o.lfo){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=o.lfo;lg.gain.value=o.ld;l.connect(lg).connect(g.gain);l.start();this.d.push([l,lg]);}}
   stop(sec){const t=this.now();this.dead=t+sec+.1;this.g.gain.cancelScheduledValues(t);this.g.gain.setTargetAtTime(0,t,sec/4);for(const q of this.d)q[0].stop(t+sec);}
   free(){for(const q of this.d)for(const x of q)try{x.disconnect();}catch(e){}this.g.disconnect();}
 }
 // ---------- motor ----------
-let lag=null,old=[],duck=0,uro=12;
+let lag=null,old=[],duck=0,duckL=0,niv=1;
 const c0=()=>typeof ac!=='undefined'&&ac&&ac.state==='running'?ac:null;
 const stopAll=s=>{if(lag){lag.stop(s);old.push(lag);lag=null;}};
 HOOK.frame.push(dt=>{const c=c0();if(!c)return;for(const l of old)if(c.currentTime>l.dead)l.free();old=old.filter(l=>c.currentTime<=l.dead);
-  const on=!mute&&G&&V&&G.mode!=='demo'&&ui!=='home';if(!on){stopAll(.5);return;}
-  const id=AMB[V.st.world]?V.st.world:'kage',m=clamp((V.st.mad||0)/100,0,1);if(!lag||lag.id!==id){stopAll(1.6);lag=new Lag(c,id,m);}
-  lag.mad+=(m-lag.mad)*Math.min(1,dt);if(duck>0){duck-=dt;if(duck<=0)out(c).amb.gain.setTargetAtTime(1,c.currentTime,.7);}
-  lag.pump(c.currentTime+.4);
-  // ved højt vanvid blander noget andet sig
-  if(m>.4&&duck<=0&&(uro-=dt*(m>.75?1.8:1))<0){uro=14+R()*22;const t=c.currentTime+.05,to=out(c).amb,q=R();if(q<.45)hvisk(c,to,t,.05);else if(q<.7){for(let k=0;k<3;k++)ton(c,{f:120-k*4,f2:60,t:t+k*.55,d:.16,v:.12,to});}else{const f=mid(44+Math.floor(R()*5));for(const k of[1,1.059,1.498])ton(c,{f:f*k,t,d:4,v:.03,a:1.8,type:'sawtooth',lp:500,vib:12,vr:3,to});}}});
-HOOK.ev.push(e=>{if(e.k==='event')HOOK.duck&&HOOK.duck(2.2,.35);});
+  const on=!mute&&G&&V&&G.mode!=='demo'&&!V.st.demo&&ui!=='home';if(!on){stopAll(.5);return;}
+  const id=AMB[V.st.world]?V.st.world:'kage',m=clamp((V.st.mad||0)/100,0,1);if(!lag||lag.id!==id){stopAll(2);lag=new Lag(c,id,m,1,clamp((V.st.meta||0)/24,0,1));}
+  lag.mad+=(m-lag.mad)*Math.min(1,dt);if(duck>0)duck-=dt;
+  // baggrunden holder vejret, mens et skud er i luften
+  const mål=duck>0?duckL:ui==='anim'?.3:1;if(mål!==niv){niv=mål;const g=out(c).amb.gain,t=c.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(niv,t,niv<1?.12:1.1);}
+  lag.pump(c.currentTime+.4);});
+HOOK.ev.push(e=>{if(e.k==='event')HOOK.duck(3,.2);});
 // stilhed: baggrunden dykker i s sekunder
-HOOK.duck=(s,lvl=0)=>{const c=c0();if(!c)return;duck=Math.max(duck,s);const g=out(c).amb.gain,t=c.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(lvl,t,.05);};
+HOOK.duck=(s,lvl=0)=>{duck=s<.2?0:Math.max(duck,s);duckL=lvl;};
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(typeof ac==='undefined'||!ac)return;if(document.hidden){if(lag){lag.stop(.05);old.push(lag);lag=null;}if(ac.state==='running')ac.suspend();}else ac.resume();});
 
-// ---------- lydeffekter ----------
-const fx=(n,f)=>{SFX[n]=({ac:c})=>{const to=out(c).fx,t=c.currentTime+.01;f({c,t,T:o=>ton(c,{...o,t:t+(o.t||0),to}),S:o=>sus(c,{...o,t:t+(o.t||0),to}),H:(q,v,n)=>hvisk(c,to,t+q,v,n)});};};
-fx('shift',({T,S})=>{for(let i=0;i<16;i++)S({t:i*.021+R()*.012,d:.05,v:.2+i*.012,f:900+i*210+R()*500,q:1.3});S({t:.02,d:.42,v:.3,a:.3,f:500,f2:7000,ft:'highpass',q:.6});S({t:.3,d:.55,v:.42,a:.5,f:200,f2:3200,q:1.6});T({t:.3,d:.56,v:.22,a:.5,f:60,f2:640,type:'sawtooth',lp:300,lp2:2600});
-  T({t:.88,d:1.3,v:.75,f:120,f2:26,a:.004});S({t:.88,d:.75,v:.6,f:2600,f2:70,ft:'lowpass',q:.5});for(const f of[97,103.5,146,155,311])T({t:.88,d:1.7,v:.085,f,f2:f*.94,type:'sawtooth',lp:1900,lp2:160});for(let i=0;i<7;i++)T({t:1+i*.07+R()*.05,d:.3,v:.05,f:1800+R()*3600,f2:1100});});
-fx('gys_lille',({T})=>{for(const f of[1244,1318,1397])T({f,f2:f*1.02,d:1.5,v:.045,a:.5,type:'sawtooth',lp:2600,vib:16,vr:7});T({f:62,f2:48,d:1.6,v:.3,a:.3,type:'triangle'});});
-fx('gys_stort',({T,S})=>{S({d:.5,v:.6,f:3800,f2:120,ft:'lowpass',q:.4});T({d:1.5,v:.8,f:104,f2:28});for(const f of[466,494,523,740,784,1109])T({f,f2:f*.86,d:1.15,v:.1,type:'sawtooth',lp:4200,lp2:600,vib:35,vr:11,a:.008});S({t:.02,d:.9,v:.18,f:2200,f2:1500,q:7});});
-fx('gys_klip',({T,S})=>{S({d:.16,v:.45,f:3000,ft:'highpass',q:.5});for(const f of[233,247,1480])T({f,d:.17,v:.13,type:'square',lp:4000});T({t:.0,d:.5,v:.45,f:80,f2:34});});
-fx('gys_skridt',({T,S})=>{for(let i=0;i<6;i++){T({t:i*.62,d:.18,v:.42-(Math.abs(2.5-i)*.08),f:88,f2:44});T({t:i*.62,d:.06,v:.1,f:260,f2:140,type:'triangle'});S({t:i*.62+.05,d:.2,v:.06,f:500,f2:250,q:2});}});
-fx('gys_hvisk',({H})=>{H(0,.75,10);H(.9,.6,7);});
-fx('gys_negle',({S,T})=>{for(let i=0;i<4;i++)S({t:i*.13,d:.05,v:.7,f:2400+i*160,q:7});S({t:.8,d:1.1,v:.4,a:.3,f:2500,f2:3500,q:16});T({t:.8,d:1.1,v:.03,a:.3,f:2600,f2:3300,type:'sawtooth',lp:4200,vib:70,vr:31});});
-fx('gys_sug',({S,T})=>{S({d:2,v:.3,a:1.9,f:260,f2:2600,q:2});T({d:2,v:.12,a:1.9,f:180,f2:720,type:'sawtooth',lp:1800});});
-fx('gys_kaffe',({T})=>{for(let i=0;i<9;i++){const f=150+R()*170;T({t:i*.13+R()*.05,d:.13,v:.16,f,f2:f*2.2,a:.03});}T({t:.4,d:1.8,v:.2,a:.6,f:70,f2:62,type:'sawtooth',lp:300,vib:25,vr:5});});
-fx('gys_lys_ud',({T,S})=>{for(const t of[0,.2,.55])S({t,d:.07,v:.25,f:2200,q:3});T({t:.55,d:1.1,v:.28,f:210,f2:32,type:'sawtooth',lp:800,lp2:80});});
-fx('doed',({T,S})=>{[[0,57],[.34,56],[.68,55],[1.02,54]].forEach(([t,n],i)=>{for(const e of[-12,12])T({t,d:i===3?1.3:.32,v:.14,f:mid(n),type:'sawtooth',lp:900,det:e,a:.03,hold:.6,vib:i===3?50:6,vr:5});});});
-fx('lys_vaagn',({T,S,H})=>{S({d:.5,v:.4,a:.3,f:500,f2:4000,q:1});for(let i=0;i<4;i++)T({t:.25+i*.11,d:.3,v:.13,f:520+i*95,f2:480+i*110,type:'square',lp:2200,vib:30,vr:9});H(.7,.16,5);});
-fx('voks',({T,S})=>{T({d:.3,v:.55,f:210,f2:44});S({d:.24,v:.4,f:1800,f2:220,ft:'lowpass',q:.5});S({t:.04,d:.5,v:.08,f:3600,f2:1500,q:1});});
-fx('bus',({T,S})=>{for(const f of[311,370])for(const t of[0,.42])T({t,d:t?.75:.28,v:.13,f,type:'sawtooth',lp:2000,hold:.8});T({d:3.2,v:.32,a:1.3,f:52,f2:78,type:'sawtooth',lp:420,vib:30,vr:15});S({t:.2,d:2.9,v:.14,a:1.2,f:600,f2:300,q:.6});});
-fx('bus_ram',({T,S})=>{T({d:.35,v:.6,f:150,f2:38});S({d:.3,v:.4,f:1300,f2:200,ft:'lowpass'});});
-fx('begravelse',({T})=>{[[0,45,.5],[.62,45,.42],[1.02,45,.18],[1.24,45,.6],[1.9,48,.5],[2.4,47,.18],[2.6,47,.4],[3.05,44,.18],[3.25,45,.9]].forEach(([t,n,d])=>{for(const k of[0,7,15])T({t,d:d+.1,v:.1,f:mid(n+k),type:'sawtooth',lp:800,a:.04,hold:.6});});for(let i=0;i<4;i++)T({t:i*.95,d:.3,v:.3,f:80,f2:45});});
-fx('spade',({T,S})=>{for(const t of[0,.13]){S({t,d:.22,v:.4,f:900,f2:300,q:1});T({t,d:.2,v:.3,f:170,f2:60});}T({t:.02,d:.6,v:.05,f:2100,f2:2050});});
-fx('sug',({S,T})=>{S({t:.6,d:1.7,v:.45,a:1.2,f:300,f2:1700,q:1.4});T({t:.6,d:1.7,v:.1,a:1.2,f:90,f2:260,type:'sawtooth',lp:700});for(let i=0;i<4;i++)T({t:i*.14,d:.12,v:.1,f:mid(60+[0,4,7,12][i]),type:'triangle'});});
-fx('bid',({S,T})=>{T({d:.4,v:.7,f:160,f2:30});for(let i=0;i<9;i++)S({t:i*.035,d:.09,v:.4-i*.03,f:600+R()*2400,q:1.5});T({t:.68,d:.55,v:.2,f:105,f2:58,type:'sawtooth',lp:480,vib:160,vr:24});});
-fx('oje',({S,T})=>{S({d:.6,v:.3,a:.3,f:350,f2:1300,q:5});S({t:.15,d:.4,v:.2,f:900,f2:300,q:6});T({t:.2,d:1,v:.2,a:.7,f:110,f2:220,type:'sawtooth',lp:900,vib:20,vr:6});});
-fx('straale',({S,T})=>{for(const f of[180,184,363])T({d:.7,v:.18,f,f2:f*.6,type:'sawtooth',lp:3400,lp2:500,vib:70,vr:28});S({d:.6,v:.25,f:4200,f2:900,q:1});});
-fx('klapper',({T})=>{for(let i=0;i<22;i++)T({t:i*.055+R()*.03,d:.035,v:.16,f:1500+R()*900,f2:1000,type:'square',lp:3000});});
-fx('klap',({T,S})=>{T({d:.06,v:.4,f:1400,f2:700,type:'square',lp:2600});S({d:.05,v:.2,f:1900,q:2});});
-fx('taxa',({T,S})=>{for(const t of[0,.2])T({t,d:.13,v:.13,f:440,type:'square',lp:1900,hold:.8}),T({t,d:.13,v:.1,f:554,type:'square',lp:1900,hold:.8});S({t:.45,d:.5,v:.16,f:1500,f2:900,q:14});T({t:.45,d:.5,v:.06,f:1250,f2:820,type:'sawtooth',lp:2600});T({t:.2,d:1.4,v:.2,a:.4,f:70,f2:120,type:'sawtooth',lp:500});});
-fx('doer',({T,S})=>{T({d:.13,v:.4,f:130,f2:60});S({d:.09,v:.3,f:900,q:1.2});S({t:.09,d:.04,v:.15,f:2600,q:3});});
-fx('elevator',({T})=>{T({d:1,v:.13,f:1175});T({t:.16,d:1.1,v:.12,f:932});[60,64,67,71,69,67,64,62].forEach((n,i)=>T({t:.6+i*.21,d:.24,v:.075,f:mid(n+(i%3===2?.35:0)),type:'triangle'}));T({t:.6,d:1.6,v:.09,f:98,f2:104,type:'sawtooth',lp:300,a:.3});});
-fx('ding',({T})=>{T({d:1.1,v:.18,f:1318});T({d:.7,v:.06,f:3520});});
-fx('tapet',({S,T})=>{for(let i=0;i<12;i++)S({t:i*.05,d:.08,v:.24,f:700+R()*1800,q:1.5});T({t:.2,d:1.4,v:.13,a:.6,f:150,f2:330,type:'sawtooth',lp:900,vib:60,vr:8});});
-fx('tag',({S,T})=>{S({d:.12,v:.35,f:1100,f2:500,q:2});T({d:.6,v:.16,f:300,f2:700,type:'triangle',vib:40,vr:12});});
+// ---------- lydeffekter: dybe, tørre, få ----------
+const fx=(n,f)=>{SFX[n]=({ac:c})=>{const to=out(c).fx,t=c.currentTime+.01;f({T:o=>ton(c,{...o,t:t+(o.t||0),to}),S:o=>sus(c,{...o,t:t+(o.t||0),to}),H:(q,v,n)=>hvisk(c,to,t+q,v,n)});};};
+// (telefonens højttaler kan ikke det dybeste, så der er lidt overtone med)
+const bump=(T,t,v,f=70,d=.7)=>{T({t,d,v,f,f2:f*.5,a:.01});T({t,d:d*.5,v:v*.3,f:f*2.7,f2:f*1.5,a:.008,type:'triangle'});};
+const brum=(T,t,d,v,f)=>{for(const k of[2,3.02])T({t,d,v:v/k*2,a:d*.45,f:f*k,f2:f*k*.97,type:'sawtooth',lp:f*9,vib:8,vr:2.1});};
+const knirk=(T,t,d,v,f)=>T({t,d,v,a:d*.3,f,f2:f*1.35,type:'sawtooth',lp:f*5,ft:'bandpass',q:8,vib:120,vr:17});
+fx('shift',({T,S})=>{S({d:1.9,v:.3,a:1.7,f:120,f2:900,ft:'lowpass',q:.6});T({d:1.9,v:.2,a:1.7,f:44,f2:88,type:'sawtooth',lp:200});bump(T,2,.75,64,2.4);for(const f of[73.4,77.8,110])T({t:2,d:3,v:.07,f,f2:f*.97,type:'sawtooth',lp:700,lp2:110,a:.02});S({t:2,d:1.6,v:.22,f:700,f2:80,ft:'lowpass',q:.5});});
+// gys
+fx('gys_optakt',({T,S})=>{brum(T,0,2.6,.04,44);T({d:2.6,v:.26,a:2.1,f:38,f2:46,type:'triangle'});for(const f of[55,58.3])T({d:2.4,v:.05,a:2,f,type:'sawtooth',lp:260});S({d:2.2,v:.05,a:1.9,f:300,f2:700,q:2});});
+fx('gys_oejeblik',({T})=>{bump(T,0,.42,52,1.8);for(const f of[233,247,349])T({d:3.6,v:.022,a:1.6,f,f2:f*.985,type:'sawtooth',lp:900,vib:9,vr:2.6});});
+fx('gys_dyb',({T,S})=>{T({d:3.4,v:.4,a:1.2,f:47,f2:36,type:'triangle'});S({d:3,v:.12,a:1.2,f:240,f2:90,ft:'lowpass'});knirk(T,1.3,1.2,.14,82);brum(T,0,3.2,.05,47);});
+fx('gys_rum',({T})=>{brum(T,0,4,.045,49);T({d:4,v:.2,a:1.6,f:49,f2:46,type:'triangle'});});
+fx('gys_lille',({T})=>{T({d:2.2,v:.16,a:.7,f:58,f2:54,type:'triangle'});});
+fx('gys_stort',({T,S})=>{bump(T,0,.6,60,2.2);S({d:1.2,v:.16,f:900,f2:120,ft:'lowpass'});});
+fx('gys_klip',({T})=>bump(T,0,.3,60,.6));
+fx('gys_skridt',({T,S})=>{for(let i=0;i<4;i++){bump(T,i*1.02,.34-i*.04,72,.35);S({t:i*1.02+.03,d:.16,v:.05,f:420,f2:200,q:2});}});
+fx('gys_hvisk',({H})=>{H(0,.9,8);});
+fx('gys_negle',({S})=>{for(let i=0;i<4;i++)S({t:.35+i*.46,d:.05,v:.95,f:900+i*60,q:5});});
+fx('gys_doer',({T,S})=>{knirk(T,1.4,2,.3,96);knirk(T,2.7,.9,.2,118);S({t:5.4,d:.12,v:.2,f:380,q:1.5});bump(T,5.4,.24,84,.4);});
+fx('gys_ur',({S,T})=>{for(let i=0;i<6;i++){S({t:i,d:.035,v:.95,f:i%2?760:900,q:6});}bump(T,6,.14,66,1);});
+fx('gys_sug',({S})=>{S({d:2,v:.14,a:1.8,f:180,f2:700,q:1.6});});
+fx('gys_kaffe',({T})=>{T({d:2.4,v:.24,a:.9,f:52,f2:44,type:'triangle'});});
+fx('gys_lys_ud',({T,S})=>{S({d:.05,v:.3,f:700,q:3});T({d:1.7,v:.3,f:98,f2:30,type:'triangle'});});
+fx('gys_knas',({S,T})=>{brum(T,0,3,.04,44);for(let i=0;i<7;i++)S({t:.3+i*.19+R()*.09,d:.05,v:.2,f:300+R()*500,q:3});T({d:3,v:.26,a:1.3,f:44,f2:39,type:'triangle'});});
+fx('gys_pres',({T,S})=>{S({d:3.2,v:.13,a:1.8,f:200,f2:420,q:1.4});knirk(T,.6,2.2,.24,84);});
+fx('doed',({T,S})=>{T({t:.5,d:3.6,v:.34,a:.6,f:55,f2:41,type:'triangle'});for(const f of[110,116.5])T({t:.6,d:3.4,v:.055,a:1,f,f2:f*.94,type:'sawtooth',lp:520,vib:10,vr:2.4});S({t:.7,d:.09,v:.1,f:1900,q:6});});
+// hændelser
+fx('lys_vaagn',({S,T,H})=>{S({d:1.3,v:.2,a:1,f:240,f2:1100,q:.8});T({d:2.2,v:.28,a:.9,f:46,f2:52,type:'triangle'});knirk(T,.8,.9,.07,72);H(1.1,.08,4);});
+fx('voks',({T,S})=>{bump(T,0,.55,88,.7);S({d:.3,v:.26,f:700,f2:140,ft:'lowpass'});});
+fx('bus',({T,S})=>{T({d:4.4,v:.42,a:1.9,f:41,f2:49,type:'sawtooth',lp:190,vib:20,vr:9});S({t:.3,d:4,v:.12,a:1.7,f:260,f2:170,q:.6});for(const f of[138,146])T({t:.2,d:1.8,v:.07,a:.2,f,type:'sawtooth',lp:620,hold:.6});knirk(T,2.4,1.1,.05,140);});
+fx('bus_ram',({T,S})=>{bump(T,0,.7,76,.9);S({d:.3,v:.3,f:520,f2:110,ft:'lowpass'});});
+fx('begravelse',({T})=>{[[0,41,1.3],[1.45,41,1.1],[2.7,44,.6],[3.4,40,2]].forEach(([t,n,d])=>{for(const k of[0,7])T({t,d,v:.1,f:mid(n+k),type:'sawtooth',lp:420,a:.16,hold:.5});});for(let i=0;i<4;i++)bump(T,i*1.4,.28,60,.5);});
+fx('spade',({T,S})=>{S({d:.4,v:.3,f:420,f2:190,q:1});bump(T,.06,.42,74,.6);S({t:.6,d:.5,v:.12,f:300,f2:150,ft:'lowpass'});});
+fx('sug',({S,T})=>{S({t:.9,d:2.2,v:.3,a:1.5,f:150,f2:620,q:1.1});T({d:3,v:.26,a:1.6,f:40,f2:58,type:'triangle'});knirk(T,.4,1,.06,70);});
+fx('bid',({S,T})=>{bump(T,0,.7,66,1.1);for(let i=0;i<4;i++)S({t:i*.06,d:.1,v:.26-i*.05,f:340+R()*600,q:1.6});});
+fx('oje',({S,T})=>{S({d:1,v:.2,a:.6,f:190,f2:460,q:3});T({t:.2,d:2,v:.24,a:1.5,f:48,f2:62,type:'triangle'});});
+fx('straale',({T})=>{bump(T,0,.5,58,1.4);for(const f of[196,207.6])T({d:1.4,v:.07,f,f2:f*.9,type:'sawtooth',lp:900,lp2:200,a:.03});});
+fx('klapper',({S})=>{for(let i=0;i<9;i++)S({t:i*.21+R()*.08,d:.04,v:.8,f:760+R()*340,q:5});});
+fx('klap',({S,T})=>{S({d:.05,v:.7,f:640,q:4});bump(T,0,.16,96,.2);});
+fx('ryk',({S,T})=>{bump(T,0,.42,62,.6);S({d:.16,v:.16,f:420,f2:240,q:2});});
+fx('taxa',({T,S})=>{T({d:3.4,v:.32,a:.8,f:44,f2:51,type:'sawtooth',lp:210,vib:16,vr:7});S({d:3,v:.07,a:.9,f:210,q:.7});});
+fx('doer',({T,S})=>{bump(T,0,.42,84,.45);S({d:.09,v:.2,f:380,q:1.4});});
+fx('elevator',({T,S})=>{T({d:3.2,v:.18,a:.8,f:58,f2:61,type:'sawtooth',lp:210,vib:12,vr:6});for(let i=0;i<4;i++)S({t:.2+i*.4,d:.06,v:.18,f:500+i*40,q:4});knirk(T,1.1,.9,.05,110);});
+fx('ding',({T})=>{T({d:2.8,v:.1,f:523,a:.004});T({d:1.6,v:.04,f:1388});});
+fx('tapet',({S,T})=>{for(let i=0;i<5;i++)S({t:i*.28+R()*.06,d:.24,v:.17,a:.05,f:420+R()*600,f2:300,q:1.2});T({d:2.6,v:.26,a:1.2,f:46,f2:54,type:'triangle'});});
+fx('tag',({S,T})=>{S({d:.2,v:.24,f:420,f2:220,q:1.6});bump(T,0,.24,80,.5);});
+fx('blind',({T,S})=>{brum(T,0,3.6,.05,42);T({d:3.6,v:.34,a:1.4,f:42,f2:37,type:'triangle'});for(let i=0;i<3;i++)S({t:.5+i*.75,d:.5,v:.12,a:.32,f:i%2?300:420,f2:i%2?230:520,q:1.2});});
+fx('ekko',({T,S})=>{T({d:3,v:.26,a:1,f:49,type:'triangle'});for(const t of[0,.9])S({t,d:.05,v:.2,f:1000,q:7});});
 // prøvekrog til tests
 HOOK.lydtest={out,Lag,SFX};
 }

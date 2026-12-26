@@ -1,0 +1,20 @@
+http://localhost:8101/#xkcyebhhsp7r5p Venter på at modstanderen åbner linket ...
+A aim,0,Jørgen,<b>Gæst B wait,0
+C: Bordet er optaget
+1 ['anim', 1, 1, '0-0', 'play', 2, 1, 1, 0] ['wait', 1, 0, '0-0', 'play', 1, 1, 0, 0]
+genindlæser B
+genindlæser A
+B offline
+C B WebSocket connection to 'ws://localhost:8101/mqtt' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED
+C B WebSocket connection to 'ws://localhost:8101/m2' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED
+C B WebSocket connection to 'ws://localhost:8101/mqtt' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED
+C B WebSocket connection to 'ws://localhost:8101/m2' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED
+B online
+50 ['anim', 1, 5, '0-1', 'shop', 4, 4, 0, 0] ['anim', 1, 5, '0-1', 'shop', 4, 4, 0, 0]
+62 ['aim', 2, 0, '0-1', 'play', 5, 5, 1, 0] ['shop', 1, 5, '0-1', 'shop', 5, 4, 0, 0]
+104 ['anim', 2, 5, '0-2', 'over', 8, 8, 0, 0] ['anim', 2, 5, '0-2', 'over', 8, 8, 0, 0]
+SLUT 115 ['over', 2, 5, '0-2', 'over', 8, 8, 0, 0] ['over', 2, 5, '0-2', 'over', 8, 8, 0, 0]
+lab ["Prøve 0","Prøve 1"]
+ens tilstand: True
+Modstanderen vil have omkamp!
+omkamp aim,1,0,0,0 wait,1,0,0,0
